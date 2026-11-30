@@ -1,0 +1,39 @@
+#!/bin/bash
+# Aplica a configuração inicial do piloto no Zammad: grupos (base piloto,
+# Qualidade, ADM), os status das 8 etapas, a criticidade, o calendário de
+# atendimento, os SLAs por criticidade, os campos extras do chamado e a regra
+# que exige causa raiz e data da baixa para concluir.
+#
+# Pode ser rodado de novo: atualiza o que já existe e não duplica nada.
+#
+# Uso: scripts/05-configurar-zammad.sh            base piloto EBA35
+#      scripts/05-configurar-zammad.sh EBA16      outra base
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+exigir_macos
+exigir_instalacao
+garantir_docker
+
+base="${1:-EBA35}"
+case "$base" in
+  *[!A-Za-z0-9_-]*|"") falhar "Código de base inválido: '$base'" ;;
+esac
+
+titulo "Configurando o Zammad para a base $base"
+dc ps --status running --services 2>/dev/null | grep -qx zammad-railsserver \
+  || falhar "O Zammad não está rodando. Rode scripts/01-instalar.sh (ou abra o Docker Desktop) e tente de novo."
+
+info "Aplicando config/configuracao-inicial.rb (leva cerca de 1 minuto)..."
+dc exec -T -e BASE_PILOTO="$base" -e FUSO_HORARIO="America/Sao_Paulo" zammad-railsserver \
+  bash -c 'cat > /tmp/maxxlog-configuracao.rb && bundle exec rails r /tmp/maxxlog-configuracao.rb' \
+  < "$REPO_DIR/config/configuracao-inicial.rb" 2>&1 \
+  | grep -v -E '^(I|W|D), \[|^-- add_column|^   -> ' || true
+
+if ! dc exec -T zammad-railsserver bundle exec rails r "exit(Group.exists?(name: '$base') ? 0 : 1)" >/dev/null 2>&1; then
+  falhar "A configuração não foi aplicada (o grupo $base não existe). Veja as mensagens acima."
+fi
+ok "Configuração aplicada. Recarregue o Zammad no navegador (Cmd+R) para ver os campos novos."
+echo
+echo "Falta fazer à mão (passo 8 do INSTALACAO.md): adicionar os monitores ao grupo $base,"
+echo "os gatilhos de aviso e o escalonamento para a Qualidade."
