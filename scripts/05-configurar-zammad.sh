@@ -35,9 +35,16 @@ grep -v -E '^(I|W|D), \[|^-- add_column|^   -> ' "$saida" || true
 rm -f "$saida"
 [ "$status" -eq 0 ] || falhar "A configuração parou com erro (código $status). Veja as mensagens acima."
 
-if ! dc exec -T zammad-railsserver bundle exec rails r "exit(Group.exists?(name: '$base') ? 0 : 1)" >/dev/null 2>&1; then
-  falhar "A configuração não foi aplicada (o grupo $base não existe). Veja as mensagens acima."
-fi
+# Criar campos extras faz o Zammad reiniciar o railsserver; a checagem tenta
+# por até 3 minutos para não acusar erro enquanto ele volta.
+confirmado=0
+for _ in $(seq 1 18); do
+  if dc exec -T zammad-railsserver bundle exec rails r "exit(Group.exists?(name: '$base') ? 0 : 1)" >/dev/null 2>&1; then
+    confirmado=1; break
+  fi
+  sleep 10
+done
+[ "$confirmado" -eq 1 ] || falhar "A configuração não foi aplicada (o grupo $base não existe). Veja as mensagens acima."
 ok "Configuração aplicada. Recarregue o Zammad no navegador (Cmd+R) para ver os campos novos."
 echo
 echo "Falta fazer à mão (passo 8 do INSTALACAO.md): adicionar os monitores ao grupo $base,"
