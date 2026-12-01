@@ -3,7 +3,7 @@
 #
 # Faz um backup novo (banco de dados + anexos) com o serviço oficial
 # zammad-backup e copia os arquivos para a pasta de destino, junto com o .env
-# (que tem a senha do banco, necessária para restaurar). Apaga do destino os
+# (que tem a senha do banco; o token da Cloudflare fica de fora). Apaga do destino os
 # backups com mais de BACKUP_RETENCAO_DIAS dias.
 #
 # Uso:
@@ -108,7 +108,9 @@ for arquivo in "${carimbo}_zammad_db.psql.gz" "${carimbo}_zammad_files.tar.gz"; 
   dc cp "zammad-backup:/var/tmp/zammad/$arquivo" "$pasta/$arquivo" >/dev/null 2>&1 \
     || falhar "Não consegui copiar $arquivo para $pasta."
 done
-cp "$ZAMMAD_DIR/.env" "$pasta/zammad.env"
+# Copia o .env sem o token da Cloudflare: o token não é preciso para restaurar
+# e não deve ir parar no disco externo ou no Drive.
+grep -v -E '^CLOUDFLARE_TUNNEL_TOKEN=' "$ZAMMAD_DIR/.env" > "$pasta/zammad.env" || true
 chmod 600 "$pasta/zammad.env"
 
 # Confere se os arquivos copiados não estão vazios nem corrompidos.

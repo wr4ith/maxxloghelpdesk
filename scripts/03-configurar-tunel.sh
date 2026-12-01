@@ -23,7 +23,15 @@ if [ "${1:-}" = "--desativar" ]; then
     tmp=$(mktemp); grep -v -E "^$chave=" "$ENV_FILE" > "$tmp" || true; cat "$tmp" > "$ENV_FILE"; rm -f "$tmp"
   done
   dc up --detach --remove-orphans
-  ok "Túnel desativado. O Zammad segue em http://localhost:8080"
+  porta=$(ler_env "$ENV_FILE" NGINX_EXPOSE_PORT); porta=${porta:-8080}
+  if esperar_http "http://localhost:$porta" 600 \
+     && dc exec -T -e MAXXLOG_FQDN="localhost:$porta" zammad-railsserver bundle exec rails r \
+          "Setting.set('fqdn', ENV.fetch('MAXXLOG_FQDN')); Setting.set('http_type', 'http')" >/dev/null 2>&1; then
+    ok "Zammad voltou a gerar links com http://localhost:$porta"
+  else
+    aviso "Não consegui ajustar os links do Zammad. Faça à mão: Configurações > Sistema > Base > FQDN = localhost:$porta e Tipo HTTP = http"
+  fi
+  ok "Túnel desativado. O Zammad segue em http://localhost:$porta (só neste Mac)"
   exit 0
 fi
 
@@ -47,7 +55,8 @@ esac
 
 printf 'Endereço público (ex.: helpdesk.seudominio.com.br): '
 read -r fqdn
-fqdn=$(printf '%s' "$fqdn" | tr -d '[:space:]' | sed -e 's#^https\?://##' -e 's#/.*$##')
+# sed -E: o sed do macOS não entende "\?" sem ele.
+fqdn=$(printf '%s' "$fqdn" | tr -d '[:space:]' | sed -E -e 's#^https?://##' -e 's#/.*$##')
 case "$fqdn" in
   *.*) ;;
   *) falhar "Endereço inválido: '$fqdn'." ;;

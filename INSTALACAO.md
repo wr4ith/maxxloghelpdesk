@@ -130,7 +130,7 @@ scripts/04-backup.sh --destino "$HOME/Library/CloudStorage/GoogleDrive-SEU-EMAIL
 scripts/04-backup.sh
 ```
 
-Cada backup vira uma pasta com a data (`20261201033000/`) contendo o banco de dados, os anexos e o arquivo `zammad.env`. **O `zammad.env` tem a senha do banco**: o destino não pode ser compartilhado com quem não deve ver os dados. Backups com mais de 30 dias são apagados do destino (mude `BACKUP_RETENCAO_DIAS` em `~/maxxlog-helpdesk/maxxlog.env`, se quiser).
+Cada backup vira uma pasta com a data (`20261201033000/`) contendo o banco de dados, os anexos e o arquivo `zammad.env`. **O `zammad.env` tem a senha do banco** (o token da Cloudflare fica de fora de propósito): o destino não pode ser compartilhado com quem não deve ver os dados. Backups com mais de 30 dias são apagados do destino (mude `BACKUP_RETENCAO_DIAS` em `~/maxxlog-helpdesk/maxxlog.env`, se quiser).
 
 Agende para todo dia às 03:30:
 
@@ -221,7 +221,7 @@ Confere Docker, cada container, o acesso local e público, a energia do Mac, o �
 
 Quando o piloto for aprovado, o Zammad vai para um servidor na nuvem (VPS no Brasil, AWS ou Azure) com Linux, 4 vCPU, 8 GB de RAM e 100 GB de SSD. Os dados vão junto pelo backup:
 
-1. No servidor: instale Docker e Docker Compose, clone o `zammad-docker-compose` no mesmo commit (`scripts/lib.sh`) e crie o `.env` (pode partir do `zammad.env` do backup; **não** reaproveite o `CLOUDFLARE_TUNNEL_TOKEN` se o Mac ainda estiver ligado).
+1. No servidor: instale Docker e Docker Compose, clone o `zammad-docker-compose` no mesmo commit (`scripts/lib.sh`) e crie o `.env` (pode partir do `zammad.env` do backup, que não traz o `CLOUDFLARE_TUNNEL_TOKEN`; se for usar túnel lá, crie um token novo e não reaproveite o do Mac enquanto ele estiver ligado).
 2. Suba o Zammad vazio: `docker compose up -d`.
 3. No Mac: `scripts/04-backup.sh` (backup final) e pare o Mac: `cd ~/maxxlog-helpdesk/zammad-docker-compose && docker compose down`.
 4. Copie a pasta do backup para o servidor e restaure (na pasta do `zammad-docker-compose`):

@@ -15,7 +15,8 @@ exigir_macos
 exigir_instalacao
 garantir_docker
 
-base="${1:-EBA35}"
+# Em maiúsculas, como o config/configuracao-inicial.rb grava o nome do grupo.
+base=$(printf '%s' "${1:-EBA35}" | tr '[:lower:]' '[:upper:]')
 case "$base" in
   *[!A-Za-z0-9_-]*|"") falhar "Código de base inválido: '$base'" ;;
 esac
@@ -25,10 +26,14 @@ dc ps --status running --services 2>/dev/null | grep -qx zammad-railsserver \
   || falhar "O Zammad não está rodando. Rode scripts/01-instalar.sh (ou abra o Docker Desktop) e tente de novo."
 
 info "Aplicando config/configuracao-inicial.rb (leva cerca de 1 minuto)..."
+saida=$(mktemp)
+status=0
 dc exec -T -e BASE_PILOTO="$base" -e FUSO_HORARIO="America/Sao_Paulo" zammad-railsserver \
   bash -c 'cat > /tmp/maxxlog-configuracao.rb && bundle exec rails r /tmp/maxxlog-configuracao.rb' \
-  < "$REPO_DIR/config/configuracao-inicial.rb" 2>&1 \
-  | grep -v -E '^(I|W|D), \[|^-- add_column|^   -> ' || true
+  < "$REPO_DIR/config/configuracao-inicial.rb" > "$saida" 2>&1 || status=$?
+grep -v -E '^(I|W|D), \[|^-- add_column|^   -> ' "$saida" || true
+rm -f "$saida"
+[ "$status" -eq 0 ] || falhar "A configuração parou com erro (código $status). Veja as mensagens acima."
 
 if ! dc exec -T zammad-railsserver bundle exec rails r "exit(Group.exists?(name: '$base') ? 0 : 1)" >/dev/null 2>&1; then
   falhar "A configuração não foi aplicada (o grupo $base não existe). Veja as mensagens acima."
